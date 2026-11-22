@@ -1,0 +1,34 @@
+{
+  "frame": {
+    "mass_kg": 1,
+    "arm_mm": 220
+  },
+  "inertia_geometry": {
+    "fuselage_mass_g": 720,
+    "radius_mm": 80,
+    "height_mm": 60,
+    "hub_mass_g": 70
+  },
+  "propeller": {
+    "radius_mm": 127,
+    "pitch_to_diameter_percent": 45,
+    "blade_chord_mm": 25
+  },
+  "motor": {
+    "resistance_milliohm": 120,
+    "torque_constant_mnm_a": 10,
+    "back_emf_mv_s_rad": 10,
+    "spool_time_ms": 80,
+    "esc_efficiency_percent": 95
+  },
+  "battery": {
+    "cells": 3,
+    "capacity_mah": 2200,
+    "resistance_milliohm": 35,
+    "cell_ocv_coefficients_mv": [
+      4200,
+      -900
+    ],
+    "min_cell_voltage_mv": 3300
+  }
+}
