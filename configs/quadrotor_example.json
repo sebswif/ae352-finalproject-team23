@@ -1,34 +1,42 @@
 {
   "frame": {
-    "mass_kg": 1,
+    "mass_kg": 0.9893,
     "arm_mm": 220
   },
   "inertia_geometry": {
-    "fuselage_mass_g": 720,
+    "fuselage_mass_g": 725.3,
     "radius_mm": 80,
     "height_mm": 60,
-    "hub_mass_g": 70
+    "hub_mass_g": 66
   },
   "propeller": {
     "radius_mm": 127,
     "pitch_to_diameter_percent": 45,
-    "blade_chord_mm": 25
+    "blade_chord_mm": 30,
+    "blades": 2,
+    "lift_slope_per_rad": 5.7,
+    "induced_power_factor": 1.15,
+    "profile_drag_coefficient": 0,
+    "air_density_kg_m3": 1.225,
+    "max_speed_override_rad_s": 1620,
+    "max_thrust_n": 11.772
   },
   "motor": {
-    "resistance_milliohm": 120,
-    "torque_constant_mnm_a": 10,
-    "back_emf_mv_s_rad": 10,
+    "resistance_milliohm": 115,
+    "torque_constant_mnm_a": 10.2,
+    "speed_constant_rpm_per_v": 935,
     "spool_time_ms": 80,
     "esc_efficiency_percent": 95
   },
   "battery": {
     "cells": 3,
     "capacity_mah": 2200,
-    "resistance_milliohm": 35,
+    "resistance_milliohm": 7,
     "cell_ocv_coefficients_mv": [
       4200,
       -900
     ],
-    "min_cell_voltage_mv": 3300
+    "min_cell_voltage_mv": 3300,
+    "discharge_efficiency": 0.8
   }
 }

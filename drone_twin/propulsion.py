@@ -26,6 +26,10 @@ class Propeller:
     induced_power_factor: float = 1.15
     speed_of_sound_m_s: float = 343.0
     tip_speed_floor_m_s: float = 1.0
+    pitch_75_override_rad: float | None = None
+    max_speed_override_rad_s: float | None = None
+    profile_drag_coefficient: float = 0.0
+    max_thrust_n: float = float("inf")
 
     @property
     def solidity(self):
@@ -33,10 +37,14 @@ class Propeller:
 
     @property
     def pitch_75_rad(self):
+        if self.pitch_75_override_rad is not None:
+            return self.pitch_75_override_rad
         return atan(0.42 * self.pitch_to_diameter)
 
     @property
     def max_speed_rad_s(self):
+        if self.max_speed_override_rad_s is not None:
+            return self.max_speed_override_rad_s
         return 0.6 * self.speed_of_sound_m_s / self.radius_m
 
     def coefficients(self, speed_rad_s, hub_velocity):
@@ -58,7 +66,8 @@ class Propeller:
 
                 induced = bisect_zero(residual, 0, sqrt(unloaded_ct / 2))
             ct = 2 * induced * hypot(mu, induced)
-        cp = (self.induced_power_factor * induced + climb) * ct
+        profile_power = self.solidity * self.profile_drag_coefficient * (1 + 3 * mu**2) / 8
+        cp = (self.induced_power_factor * induced + climb) * ct + profile_power
         return ct, cp
 
     def loads(self, speed_rad_s, hub_velocity):
@@ -68,9 +77,11 @@ class Propeller:
         ct, cp = self.coefficients(speed_rad_s, hub_velocity)
         scale = 0.5 * self.air_density_kg_m3 * pi * self.radius_m**2
         scale *= (speed_rad_s * self.radius_m)**2
-        return scale * ct, scale * self.radius_m * max(0.0, cp)
+        return min(scale * ct, self.max_thrust_n), scale * self.radius_m * max(0.0, cp)
 
     def hover_speed(self, weight_n):
+        if weight_n / 4 > self.max_thrust_n:
+            raise ValueError("Hover trim requires thrust outside the propeller limits.")
         ct, _ = self.coefficients(0, (0, 0, 0))
         area = pi * self.radius_m**2
         return sqrt(weight_n / (2 * self.air_density_kg_m3 * area * ct)) / self.radius_m

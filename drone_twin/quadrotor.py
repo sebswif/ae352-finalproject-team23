@@ -128,21 +128,24 @@ class Quadrotor:
         targets = tuple(self.motor.steady_speed(voltage, self.propeller, hub_velocity)
                         for voltage, hub_velocity in zip(voltages, self.hub_velocities(flight)))
 
-        def advance(rates, duration):
+        def advance(rates, duration, ground_contact=False):
             body_state = (flight.position_m, flight.velocity_m_s, flight.euler_rad, flight.body_rates_rad_s)
             vectors = [tuple(a + duration * b for a, b in zip(vector, rate))
                        for vector, rate in zip(body_state, rates)]
             decay = exp(-duration / self.motor.spool_time_s)
             speeds = tuple(target + (speed - target) * decay
                            for speed, target in zip(flight.rotor_speeds_rad_s, targets))
-            if vectors[0][2] <= 0:
+            if ground_contact and vectors[0][2] <= 0:
                 x, y, _ = vectors[0]
                 vx, vy, vz = vectors[1]
                 vectors[:2] = [(x, y, 0.0), (vx, vy, max(0.0, vz))]
             return FlightState(*vectors, speeds)
 
-        midpoint = advance(self.rigid_body_rates(flight), dt / 2)
-        return StepResult(advance(self.rigid_body_rates(midpoint), dt),
+        # An airborne step must keep its descent velocity through the midpoint
+        # so that the full step can reach the ground before velocity is clamped.
+        midpoint = advance(self.rigid_body_rates(flight), dt / 2,
+                           ground_contact=flight.position_m[2] == 0)
+        return StepResult(advance(self.rigid_body_rates(midpoint), dt, ground_contact=True),
                           self.battery.step(battery, current, dt), current)
 
     def hover_speed(self):

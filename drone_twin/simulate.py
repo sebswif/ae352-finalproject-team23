@@ -4,7 +4,7 @@ import argparse
 import csv
 import json
 from dataclasses import asdict
-from math import isfinite
+from math import isfinite, tau
 from pathlib import Path
 
 from .propulsion import Battery, Motor, Propeller
@@ -50,6 +50,13 @@ def load_model(path):
         ("spool_time_ms", "spool_time_s", 1000),
         ("esc_efficiency_percent", "esc_efficiency", 100),
     ])
+    if "speed_constant_rpm_per_v" in motor:
+        if "back_emf_v_s_rad" in motor:
+            raise ValueError("Set either speed_constant_rpm_per_v or a back-EMF constant.")
+        speed_constant = motor.pop("speed_constant_rpm_per_v")
+        if not isfinite(speed_constant) or speed_constant <= 0:
+            raise ValueError("Motor speed constant must be finite and positive.")
+        motor["back_emf_v_s_rad"] = 60 / (tau * speed_constant)
     battery = convert_config_units(config["battery"], [
         ("capacity_mah", "capacity_ah", 1000),
         ("resistance_milliohm", "resistance_ohm", 1000),

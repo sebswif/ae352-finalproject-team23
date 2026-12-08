@@ -15,15 +15,28 @@ The hover run starts at the analytical trim state at 1 m and adjusts the common 
 
 For custom inputs, load the configuration with `drone_twin.simulate.load_model(Path(...))` and call `model.step(flight, battery, throttle, dt)` with four duties in [0, 1]. Rotor order is front-left, rear-left, rear-right, front-right. Spin signs viewed from above are CCW, CW, CCW, CW. Units are SI, angular speeds are in rad/s, and the body axes are forward-left-up. Battery cell OCV polynomial coefficients are ordered from constant term to highest power.
 
-The configuration is illustrative. Replace the motor, propeller, battery, and airframe parameters with team data before using results for hardware or endurance claims. Both models assume zero fuselage drag and frictionless ground contact. The ground filter clamps altitude and downward velocity. The BEMT model omits blade profile drag and retains the inflow terms in shaft torque for yaw and power. It solves the positive-thrust branch and clips negative shaft load and motor current to zero. Hover is an initialized trim check, and the circle output is a steady reference. Closed-loop disturbance rejection and the multi-segment mission are outside these runs.
+The configuration is illustrative. Replace the motor, propeller, battery, and airframe parameters with team data before using results for hardware or endurance claims. Both models assume zero fuselage drag and frictionless ground contact. The ground filter clamps altitude and downward velocity. The BEMT model includes blade profile drag when configured and retains the inflow terms in shaft torque for yaw and power. It solves the positive-thrust branch and clips negative shaft load and motor current to zero. Hover is an initialized trim check, and the circle output is a steady reference. The two-leg mission uses position and attitude feedback to command the four motors.
 
-The example configuration uses whole numbers in the units indicated by each key, including millimeters, millivolts, and percentages. The loader converts them to SI and also accepts the original SI keys. Use one unit format per parameter.
+The quadrotor example uses the units indicated by each key. The loader converts them to SI and also accepts the original SI keys. Use one unit format per parameter. Table 1 leaves the principal inertias TBD, so the example estimates them using the cylinder-and-hub model, the existing 80 mm radius and 60 mm height, and the table's motor and propeller masses at each hub. The remaining mass goes into the fuselage term. The propeller model derives solidity from blade geometry and caps thrust at 11.772 N per rotor, equivalent to the table's 1.2 kgf propeller limit.
+
+The battery model uses 7 mΩ, the midpoint of the table's 4–10 mΩ range. The 3S pack is rated at 11.1 V nominal and starts at 12.6 V in the configured full-charge OCV model. The 0.86 kgf motor thrust rating, 20 A continuous and 30 A peak ESC ratings, and 88 A pack discharge rating are hardware specifications. The simulation currently models voltage sag and low-voltage cutoff and assumes zero auxiliary load.
 
 To regenerate the hover and circular-flight PNGs in `plots/`, install NumPy and Matplotlib and run:
 
 ```powershell
 python -m drone_twin.plot_results
 ```
+
+To regenerate a single figure, run the corresponding module:
+
+```powershell
+python -m drone_twin.plot_hover_3d
+python -m drone_twin.plot_circular_flight
+```
+
+## Two-leg flight mission
+
+Run `python -m drone_twin.plot_mission` to regenerate `plots/flight_mission.png`. The figure compares the commanded trajectory with the flight simulated using `configs/quadrotor_example.json`, including the rotor, motor, battery, and rigid-body equations. The descent panel shows the 1 cm/s limit.
 
 ## Altitude-only CSV replay
 
