@@ -10,7 +10,7 @@ from .plot_helpers import (
 
 def plot_hover_3d(data, output):
     time, x, y, z = data[:, :4].T
-    figure = plt.figure(figsize=(7.8, 4.6))
+    figure = plt.figure(figsize=(7.8, 3.4))
     figure.suptitle("Simulated hover at 1 meter", fontsize=15, fontweight="bold", y=0.96)
     spatial = figure.add_axes([0.045, 0.13, 0.36, 0.71], projection="3d")
     ground_plane(spatial, 0.5)
@@ -24,7 +24,7 @@ def plot_hover_3d(data, output):
     spatial.set_title("3D position", loc="left", fontsize=10, fontweight="bold")
     spatial.tick_params(labelsize=8)
     for index, (values, label, target) in enumerate(((x, "x", 0), (y, "y", 0), (z, "z", 1))):
-        axis = figure.add_axes([0.58, 0.64 - 0.25 * index, 0.38, 0.20])
+        axis = figure.add_axes([0.58, 0.65 - 0.24 * index, 0.38, 0.17])
         tracking_axis(axis, time, values, target, f"{label} (m)",
                       (target - 0.06, target + 0.06), [target - 0.04, target, target + 0.04])
         axis.set_xticks(np.arange(0, 121, 30))
