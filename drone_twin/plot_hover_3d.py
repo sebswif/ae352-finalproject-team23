@@ -10,26 +10,29 @@ from .plot_helpers import (
 
 def plot_hover_3d(data, output):
     time, x, y, z = data[:, :4].T
-    figure = plt.figure(figsize=(10.5, 6.2))
-    figure.suptitle("Simulated hover at 1 meter", fontsize=20, fontweight="bold", y=0.96)
-    spatial = figure.add_axes([0.055, 0.13, 0.39, 0.71], projection="3d")
+    figure = plt.figure(figsize=(7.8, 4.6))
+    figure.suptitle("Simulated hover at 1 meter", fontsize=15, fontweight="bold", y=0.96)
+    spatial = figure.add_axes([0.045, 0.13, 0.36, 0.71], projection="3d")
     ground_plane(spatial, 0.5)
     spatial.plot([0, 0], [0, 0], [0, 1], ":", color=SLATE)
     spatial.plot(x, y, z, color=TEAL)
     spatial.scatter(x[-1], y[-1], z[-1], color=TEAL, s=65, depthshade=False)
     spatial.text(0, 0, 1.10, "1 m target", ha="center", color=TEAL)
     spatial.set(xlim=(-0.5, 0.5), ylim=(-0.5, 0.5), zlim=(0, 1.22),
-                xlabel="x (m)", ylabel="y (m)", zlabel="Altitude (m)",
+                xlabel="x (m)", ylabel="y (m)", zlabel="z (m)",
                 xticks=[-0.5, 0, 0.5], yticks=[0, 0.5], zticks=[0, 0.5, 1])
-    spatial.set_title("3D position", loc="left", fontweight="bold")
+    spatial.set_title("3D position", loc="left", fontsize=10, fontweight="bold")
+    spatial.tick_params(labelsize=8)
     for index, (values, label, target) in enumerate(((x, "x", 0), (y, "y", 0), (z, "z", 1))):
-        axis = figure.add_axes([0.56, 0.66 - 0.26 * index, 0.40, 0.21])
+        axis = figure.add_axes([0.58, 0.64 - 0.25 * index, 0.38, 0.20])
         tracking_axis(axis, time, values, target, f"{label} (m)",
                       (target - 0.06, target + 0.06), [target - 0.04, target, target + 0.04])
         axis.set_xticks(np.arange(0, 121, 30))
+        axis.tick_params(labelsize=8)
         if index == 0:
-            axis.set_title("Position vs. time", loc="left", fontweight="bold", pad=12)
-            axis.legend(frameon=False, loc="upper right", ncols=2)
+            axis.set_title("Position vs. time", loc="left", fontsize=10,
+                           fontweight="bold", pad=8)
+            axis.legend(frameon=False, loc="upper right", ncols=2, fontsize=8)
         if index < 2:
             axis.tick_params(labelbottom=False)
         else:
