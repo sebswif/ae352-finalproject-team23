@@ -55,7 +55,7 @@ def plot_mission(actual, commanded, output):
         distance = np.linalg.norm(leg[-1, 1:3] - leg[0, 1:3])
         mean_speed = np.sum(np.diff(leg[:, 0]) * (leg[:-1, 4] + leg[1:, 4]) / 2) / (finish - start)
         leg_summary.text(0.03, 0.64 - 0.25 * (leg_number - 1),
-                         f"Leg {leg_number}: {distance:.0f} m straight-line distance"
+                         f"Leg {leg_number}: {distance:.2f} m straight-line distance"
                          f"  ·  {mean_speed:.2f} m/s average", va="top")
 
     panels = (
