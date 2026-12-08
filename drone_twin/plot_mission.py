@@ -8,13 +8,13 @@ from .plot_helpers import SLATE, TEAL, plot_inputs
 
 
 def plot_mission(actual, commanded, output):
-    figure = plt.figure(figsize=(16, 8), layout="constrained")
+    figure = plt.figure(figsize=(16, 9), layout="constrained")
     figure.suptitle("Two-leg flight mission", fontsize=21, fontweight="bold")
     grid = figure.add_gridspec(3, 3, width_ratios=(1.15, 1, 1), wspace=0.13)
-    left = grid[:, 0].subgridspec(2, 1, height_ratios=(8, 1))
+    left = grid[:, 0].subgridspec(4, 1, height_ratios=(4, 1.5, 1.5, 0.85))
     path = figure.add_subplot(left[0], projection="3d")
     path.grid(True)
-    leg_summary = figure.add_subplot(left[1])
+    leg_summary = figure.add_subplot(left[3])
     leg_summary.set_axis_off()
     reference_z = np.maximum(commanded[:, 3], 0)
     path.plot(commanded[:, 1], commanded[:, 2], reference_z, "--", color=SLATE,
@@ -31,6 +31,23 @@ def plot_mission(actual, commanded, output):
 
     time = actual[:, 0]
     phase_boundaries = np.r_[0, np.cumsum([duration for duration, _, _ in PHASES])]
+    for row, (column, label) in enumerate(((1, "x"), (2, "y"))):
+        axis = figure.add_subplot(left[row + 1])
+        axis.plot(time, actual[:, column], color=TEAL, linewidth=2, label="Simulated")
+        axis.plot(time, commanded[:, column], "--", color=SLATE, linewidth=1.2,
+                  label="Commanded")
+        axis.set(xlim=(0, time[-1]), yticks=range(6), ylabel=f"{label} (m)")
+        lower = min(0, actual[:, column].min(), commanded[:, column].min())
+        upper = max(5, actual[:, column].max(), commanded[:, column].max())
+        axis.set_ylim(lower - 0.1, upper + 0.1)
+        axis.spines[["top", "right"]].set_visible(False)
+        axis.grid(alpha=0.22)
+        if row == 0:
+            axis.set_title("Horizontal position vs. time", loc="left", fontweight="bold")
+            axis.legend(frameon=False, loc="lower right", ncols=2)
+            axis.tick_params(labelbottom=False)
+        else:
+            axis.set_xlabel("Time (s)")
     leg_summary.text(0.03, 0.92, "Simulated horizontal legs", fontweight="bold", va="top")
     for leg_number, phase in enumerate(LEG_PHASES, start=1):
         start, finish = phase_boundaries[phase:phase + 2]
@@ -38,7 +55,7 @@ def plot_mission(actual, commanded, output):
         distance = np.linalg.norm(leg[-1, 1:3] - leg[0, 1:3])
         mean_speed = np.sum(np.diff(leg[:, 0]) * (leg[:-1, 4] + leg[1:, 4]) / 2) / (finish - start)
         leg_summary.text(0.03, 0.64 - 0.25 * (leg_number - 1),
-                         f"Leg {leg_number}: {distance:.2f} m straight-line distance"
+                         f"Leg {leg_number}: {distance:.0f} m straight-line distance"
                          f"  ·  {mean_speed:.2f} m/s average", va="top")
 
     panels = (
