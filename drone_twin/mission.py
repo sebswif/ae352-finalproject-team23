@@ -11,15 +11,17 @@ PHASES = (
     (2, (0, 0, 1), 0),
     (5, (5, 0, 1), 0),
     (2, (5, 0, 1), 0),
+    (3, (5, 0, 1), pi / 2),
     (2, (5, 0, 1), pi / 2),
     (5, (5, 5, 1), pi / 2),
     (2, (5, 5, 1), pi / 2),
 )
 DESCENT_START_S = sum(duration for duration, _, _ in PHASES)
+LEG_PHASES = (2, 6)
 
 
 def mission_reference(dt):
-    """Generate position, velocity, acceleration, yaw, and yaw-rate commands."""
+    """Generate position and yaw commands and their first two derivatives."""
     position = np.zeros(3)
     yaw = 0
     for duration, destination, heading in PHASES:
@@ -31,25 +33,40 @@ def mission_reference(dt):
             acceleration = 60 * u * (1 - u) * (1 - 2 * u) / duration**2
             yield (position + progress * displacement, rate * displacement,
                    acceleration * displacement, yaw + progress * (heading - yaw),
-                   rate * (heading - yaw))
+                   rate * (heading - yaw), acceleration * (heading - yaw))
         position = np.asarray(destination)
         yaw = heading
 
-    # Ramp into descent and leave margin below the 1 cm/s limit for tracking error.
-    descent_rate = 0.0095
+    descent_rate = 0.009
     ramp_time = 2
-    for index in range(round(110 / dt)):
+    ramp_down_start = 1 / descent_rate
+    landing_duration = ramp_down_start + ramp_time
+    for index in range(round((landing_duration + 3) / dt)):
         elapsed = index * dt
-        ramp = min(elapsed / ramp_time, 1)
-        distance = descent_rate * (elapsed - ramp_time * ramp * (1 - ramp / 2))
-        yield (position - (0, 0, distance), (0, 0, -descent_rate * ramp),
-               (0, 0, -descent_rate / ramp_time if ramp < 1 else 0), yaw, 0)
+        if elapsed < ramp_time:
+            speed = descent_rate * elapsed / ramp_time
+            altitude = 1 - speed * elapsed / 2
+            acceleration = -descent_rate / ramp_time
+        elif elapsed < ramp_down_start:
+            speed = descent_rate
+            altitude = 1 - speed * (elapsed - ramp_time / 2)
+            acceleration = 0
+        elif elapsed < landing_duration:
+            remaining = landing_duration - elapsed
+            speed = descent_rate * remaining / ramp_time
+            altitude = speed * remaining / 2
+            acceleration = descent_rate / ramp_time
+        else:
+            # A small downward command lets the ground filter terminate the landing.
+            speed, altitude, acceleration = 0, -0.002, 0
+        yield (np.array((position[0], position[1], altitude)), (0, 0, -speed),
+               (0, 0, acceleration), yaw, 0, 0)
 
 
 def motor_duties(model, flight, voltage, reference):
-    position, velocity, acceleration, yaw, yaw_rate = reference
-    desired_acceleration = (acceleration + 2 * (position - flight.position_m)
-                            + 3 * (np.asarray(velocity) - flight.velocity_m_s))
+    position, velocity, acceleration, yaw, yaw_rate, yaw_acceleration = reference
+    desired_acceleration = (acceleration + 1.6 * (position - flight.position_m)
+                            + 2.4 * (np.asarray(velocity) - flight.velocity_m_s))
     ax, ay, az = desired_acceleration
     vertical = max(1.0, model.frame.gravity_m_s2 + az)
     forward = cos(yaw) * ax + sin(yaw) * ay
@@ -59,12 +76,12 @@ def motor_duties(model, flight, voltage, reference):
               atan2(forward, vertical) - pitch,
               atan2(sin(yaw - heading), cos(yaw - heading)))
     dl, dm, dn = (
-        inertia * (45 * error + 12 * (target - rate))
-        for inertia, error, target, rate in zip(
+        inertia * (feedforward + 36 * error + 10 * (target - rate))
+        for inertia, error, target, rate, feedforward in zip(
             model.frame.inertia_kg_m2, errors, (0, 0, yaw_rate),
-            euler_rates(flight.euler_rad, flight.body_rates_rad_s))
+            euler_rates(flight.euler_rad, flight.body_rates_rad_s), (0, 0, yaw_acceleration))
     )
-    thrust = model.frame.mass_kg * sqrt(ax**2 + ay**2 + vertical**2)
+    thrust = model.frame.mass_kg * vertical / max(0.5, cos(roll) * cos(pitch))
     kt, kq = model.propeller.loads(1, (0, 0, 0))
     lever_squared = model.frame.arm_m**2 / 2
     duties = []
@@ -75,7 +92,8 @@ def motor_duties(model, flight, voltage, reference):
         local_thrust, _ = model.propeller.loads(load_speed, inflow)
         local_kt = max(kt / 4, local_thrust / load_speed**2)
         rotor_thrust = (thrust + (dl * hy - dm * hx) / lever_squared) / 4
-        speed = sqrt(max(0, rotor_thrust / local_kt - dn * sign / (4 * kq)))
+        speed = min(model.propeller.max_speed_rad_s,
+                    sqrt(max(0, rotor_thrust / local_kt - dn * sign / (4 * kq))))
         _, torque = model.propeller.loads(speed, inflow)
         motor_voltage = (model.motor.back_emf_v_s_rad * speed
                          + model.motor.resistance_ohm * torque / model.motor.torque_constant_nm_a)
@@ -94,10 +112,10 @@ def simulate_mission(model, dt=0.02):
     airborne = False
     for index, reference in enumerate(mission_reference(dt)):
         time = index * dt
-        position, velocity, _, yaw, _ = reference
+        position, velocity, _, yaw, _, _ = reference
         actual.append((time, *flight.position_m, np.linalg.norm(flight.velocity_m_s[:2]),
                        np.degrees(flight.euler_rad[2]), flight.velocity_m_s[2], battery.voltage_v,
-                       *np.degrees(flight.euler_rad[:2])))
+                       *np.degrees(flight.euler_rad[:2]), battery.energy_j))
         commanded.append((time, *position, np.linalg.norm(velocity[:2]), np.degrees(yaw), velocity[2]))
         altitude = flight.position_m[2]
         if battery.disarmed:

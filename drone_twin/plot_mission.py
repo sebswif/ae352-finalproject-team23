@@ -3,8 +3,8 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .mission import DESCENT_START_S, PHASES, simulate_mission
-from .plot_helpers import SLATE, TEAL, plot_euler_angles, plot_inputs
+from .mission import DESCENT_START_S, LEG_PHASES, PHASES, simulate_mission
+from .plot_helpers import SLATE, TEAL, plot_inputs
 
 
 def plot_mission(actual, commanded, output):
@@ -13,6 +13,7 @@ def plot_mission(actual, commanded, output):
     grid = figure.add_gridspec(3, 3, width_ratios=(1.15, 1, 1), wspace=0.13)
     left = grid[:, 0].subgridspec(2, 1, height_ratios=(8, 1))
     path = figure.add_subplot(left[0], projection="3d")
+    path.grid(True)
     leg_summary = figure.add_subplot(left[1])
     leg_summary.set_axis_off()
     reference_z = np.maximum(commanded[:, 3], 0)
@@ -31,7 +32,7 @@ def plot_mission(actual, commanded, output):
     time = actual[:, 0]
     phase_boundaries = np.r_[0, np.cumsum([duration for duration, _, _ in PHASES])]
     leg_summary.text(0.03, 0.92, "Simulated horizontal legs", fontweight="bold", va="top")
-    for leg_number, phase in enumerate((2, 5), start=1):
+    for leg_number, phase in enumerate(LEG_PHASES, start=1):
         start, finish = phase_boundaries[phase:phase + 2]
         leg = actual[(time >= start) & (time <= finish)]
         distance = np.linalg.norm(leg[-1, 1:3] - leg[0, 1:3])
@@ -59,7 +60,7 @@ def plot_mission(actual, commanded, output):
         axis.set(xlabel="Time (s)", ylabel=label, xlim=limits)
         axis.set_title(titles[row], loc="left", fontsize=10, fontweight="bold")
         axis.spines[["top", "right"]].set_visible(False)
-        axis.grid(axis="y", alpha=0.22)
+        axis.grid(alpha=0.22)
         if row == 0:
             axis.set_yticks([0, 0.5, 1])
         elif row == 2:
@@ -75,12 +76,13 @@ def plot_mission(actual, commanded, output):
         axis = figure.add_subplot(grid[row, 2])
         axis.plot(time, actual[:, column], color=color, linewidth=1.8,
                   label="Simulated")
-        for boundary in phase_boundaries[1:]:
-            axis.axvline(boundary, color=SLATE, alpha=0.25, linewidth=0.8)
+        if row != 0:
+            for boundary in phase_boundaries[1:]:
+                axis.axvline(boundary, color=SLATE, alpha=0.25, linewidth=0.8)
         end_time = time[-1] if row == 0 else DESCENT_START_S
         axis.set(xlim=(0, end_time), xlabel="Time (s)", ylabel=f"{label} (°)")
         axis.spines[["top", "right"]].set_visible(False)
-        axis.grid(axis="y", alpha=0.22)
+        axis.grid(alpha=0.22)
         if row == 0:
             axis.plot(time, commanded[:, 5], "--", color=SLATE, label="Commanded")
             axis.set_title("Euler angles vs. time", loc="left", fontweight="bold")
@@ -93,13 +95,11 @@ def main():
     model, output = plot_inputs()
     actual, commanded = simulate_mission(model)
     plot_mission(actual, commanded, output)
-    plot_euler_angles(actual[:, 0], actual[:, [8, 9, 5]], "Two-leg mission attitude",
-                      output / "flight_mission_euler_angles.png",
-                      np.cumsum([duration for duration, _, _ in PHASES]))
     descent = actual[actual[:, 0] >= DESCENT_START_S]
     print(f"Touchdown at {actual[-1, 0]:.2f} s. Peak descent speed "
           f"{-100 * descent[:, 6].min():.3f} cm/s; "
-          f"final battery voltage {actual[-1, 7]:.2f} V.")
+          f"final battery voltage {actual[-1, 7]:.2f} V; "
+          f"energy used {actual[-1, 10] / 1000:.3f} kJ.")
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ def euler_axis(axis, time, angles_deg, phase_boundaries=(), labels=("Roll", "Pit
     axis.set(xlabel="Time (s)", ylabel="Euler angle (°)", xlim=(time[0], time[-1]))
     axis.ticklabel_format(axis="y", style="plain", useOffset=False)
     axis.spines[["top", "right"]].set_visible(False)
-    axis.grid(axis="y", alpha=0.22)
+    axis.grid(alpha=0.22)
     axis.legend(loc="upper left", frameon=False, ncols=3)
 
 
@@ -50,10 +50,11 @@ def tracking_axis(axis, time, values, target, ylabel, limits, yticks):
     axis.set(xlim=(0, time[-1]), ylim=limits, yticks=yticks, ylabel=ylabel)
     axis.ticklabel_format(axis="y", style="plain", useOffset=False)
     axis.spines[["top", "right"]].set_visible(False)
-    axis.grid(axis="y", alpha=0.22)
+    axis.grid(alpha=0.22)
 
 
 def ground_plane(axis, half_width):
+    axis.grid(True)
     x, y = np.meshgrid([-half_width, half_width], [-half_width, half_width])
     axis.plot_surface(x, y, np.zeros_like(x), color="#bbcbd8", alpha=0.25)
 

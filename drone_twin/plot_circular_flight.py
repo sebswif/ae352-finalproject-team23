@@ -5,7 +5,7 @@ from math import atan2, cos, pi, sin, sqrt
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .plot_helpers import TEAL, euler_axis, ground_plane, plot_euler_angles, plot_inputs, tracking_axis
+from .plot_helpers import TEAL, ground_plane, plot_inputs, tracking_axis
 from .quadrotor import FlightState, SPIN_SIGNS, circle_rotor_speeds, circle_trim, euler_rates
 
 
@@ -23,7 +23,7 @@ def circle_data(model):
     for index in range(6001):
         time = index * dt
         rows.append((time, *flight.position_m, np.linalg.norm(flight.velocity_m_s),
-                     *flight.euler_rad))
+                     *flight.euler_rad, battery.voltage_v, battery.energy_j))
         if index == 6000:
             break
         phase = trim.yaw_rate_rad_s * time
@@ -78,22 +78,40 @@ def plot_circle(data, output):
     series = (("Radius (m)", np.hypot(x, y), 2), ("Altitude (m)", z, 1),
               ("Speed (m/s)", speed, 0.5))
     for index, (label, values, target) in enumerate(series):
-        axis = figure.add_axes([0.405, 0.66 - 0.26 * index, 0.225, 0.21])
+        axis = figure.add_axes([0.405, 0.72 - 0.195 * index, 0.225, 0.15])
         tracking_axis(axis, time, values, target, label, (target - 0.006, target + 0.006),
                       [target - 0.004, target, target + 0.004])
         axis.set_xticks([0, 15, 30, 45, 60])
         if index == 0:
             axis.set_title("Tracking over 60 seconds", loc="left", fontweight="bold", pad=10)
             axis.legend(frameon=False, loc="upper right", ncols=2)
-        if index < 2:
-            axis.tick_params(labelbottom=False)
-        else:
-            axis.set_xlabel("Time (s)")
-    attitude = figure.add_axes([0.70, 0.14, 0.27, 0.73])
+        axis.tick_params(labelbottom=False)
+    horizontal = figure.add_axes([0.405, 0.135, 0.225, 0.15])
+    horizontal.plot(time, x, label="x", color=TEAL)
+    horizontal.plot(time, y, "--", label="y", color="#0047a8")
+    horizontal.set(xlabel="Time (s)", ylabel="Position (m)", xlim=(0, 60),
+                   xticks=[0, 15, 30, 45, 60])
+    horizontal.spines[["top", "right"]].set_visible(False)
+    horizontal.grid(alpha=0.22)
+    horizontal.legend(frameon=False, ncols=2, loc="upper right")
     angles = np.degrees(data[:, 5:8])
-    euler_axis(attitude, time, angles, labels=circle_angle_labels(angles))
-    attitude.set_title("Euler angles vs. time", loc="left", fontweight="bold", pad=10)
-    attitude.set_xticks([0, 15, 30, 45, 60])
+    for index, (label, color) in enumerate((
+        ("Roll", "#0047a8"), ("Pitch", "#b24100"), ("Yaw", "#171717"),
+    )):
+        attitude = figure.add_axes([0.70, 0.66 - 0.26 * index, 0.27, 0.21])
+        attitude.plot(time, angles[:, index], color=color, linewidth=2)
+        attitude.set(xlim=(0, 60), xticks=[0, 15, 30, 45, 60], ylabel=f"{label} (°)")
+        attitude.spines[["top", "right"]].set_visible(False)
+        attitude.grid(alpha=0.22)
+        if index < 2:
+            center = round(angles[0, index], 2)
+            attitude.set(ylim=(center - 0.10, center + 0.10),
+                         yticks=[center - 0.08, center, center + 0.08])
+            attitude.tick_params(labelbottom=False)
+        else:
+            attitude.set_xlabel("Time (s)")
+        if index == 0:
+            attitude.set_title("Euler angles vs. time", loc="left", fontweight="bold", pad=10)
     figure.savefig(output / "circular_flight.png", dpi=180)
     plt.close(figure)
 
@@ -103,19 +121,6 @@ def main():
     model, output = plot_inputs()
     data = circle_data(model)
     plot_circle(data, output)
-    plot_circle_euler_angles(data, output)
-
-
-def plot_circle_euler_angles(data, output):
-    angles = np.degrees(data[:, 5:8])
-    plot_euler_angles(data[:, 0], angles, "Circular flight attitude",
-                      output / "circular_flight_euler_angles.png",
-                      labels=circle_angle_labels(angles))
-
-
-def circle_angle_labels(angles):
-    roll, pitch = angles[0, :2]
-    return f"Roll ({roll:.2f}°)", f"Pitch ({pitch:.2f}°)", "Yaw"
 
 
 if __name__ == "__main__":

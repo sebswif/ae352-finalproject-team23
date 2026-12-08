@@ -15,17 +15,13 @@ The hover run starts at the analytical trim state at 1 m and adjusts the common 
 
 For custom inputs, load the configuration with `drone_twin.simulate.load_model(Path(...))` and call `model.step(flight, battery, throttle, dt)` with four duties in [0, 1]. Rotor order is front-left, rear-left, rear-right, front-right. Spin signs viewed from above are CCW, CW, CCW, CW. Units are SI, angular speeds are in rad/s, and the body axes are forward-left-up. Battery cell OCV polynomial coefficients are ordered from constant term to highest power.
 
-<<<<<<< HEAD
-The configuration is illustrative. Replace the motor, propeller, battery, and airframe parameters with team data before using results for hardware or endurance claims. Both models assume zero fuselage drag and frictionless ground contact. The ground filter clamps altitude and downward velocity. The BEMT model includes blade profile drag when configured and retains the inflow terms in shaft torque for yaw and power. It solves the positive-thrust branch and clips negative shaft load and motor current to zero. Hover is an initialized trim check, and the circle output is a steady reference. The two-leg mission uses position and attitude feedback to command the four motors.
-=======
-The configuration is illustrative. Replace the motor, propeller, battery, and airframe parameters with team data before using results for hardware or endurance claims. Both models assume zero fuselage drag and frictionless ground contact. The ground filter clamps altitude and downward velocity. The BEMT model includes blade profile drag and retains the inflow terms in shaft torque for yaw and power. It solves the positive-thrust branch and clips negative shaft load and motor current to zero. Hover is an initialized trim check, and the circle output is a steady reference. Closed-loop disturbance rejection and the multi-segment mission are outside these runs.
->>>>>>> 3e04f5e717d0640e47557ae30a961c1314f9c6ab
+The final runs use zero fuselage drag and zero blade-profile drag ($C_{d0}=0$). Induced and axial-inflow power still produce shaft torque for yaw and electrical load. The BEMT model solves the positive-thrust branch and clips negative shaft load and motor current to zero. The ground filter clamps altitude and downward velocity. Hover starts at trim, while circular flight and the two-leg mission use position and attitude feedback.
 
-The quadrotor example uses the units indicated by each key. The loader converts them to SI and also accepts the original SI keys. Use one unit format per parameter. Table 1 leaves the principal inertias TBD, so the example estimates them using the cylinder-and-hub model, the existing 80 mm radius and 60 mm height, and the table's motor and propeller masses at each hub. The remaining mass goes into the fuselage term. The propeller model derives solidity from blade geometry and caps thrust at 11.772 N per rotor, equivalent to the table's 1.2 kgf propeller limit.
+The configuration uses the report's 0.9893 kg parts subtotal, 220 mm hub distance, 80 mm fuselage radius and 60 mm fuselage height. Each hub carries a 53 g motor and a 13 g propeller. The remaining 725.3 g goes into the cylinder term. The report's inertia equations give $I_{xx}=I_{yy}=0.00776687$ kg·m² and $I_{zz}=0.01509856$ kg·m². The two 30 mm blades and 127 mm rotor radius give solidity 0.1504. The propeller cap is 11.772 N (1.2 kgf). The motor model uses 935 rpm/V, 0.115 Ω and 0.0102 N·m/A, with an assumed 80 ms spool time and 95% ESC efficiency.
 
 The battery model uses 7 mΩ, the midpoint of the table's 4–10 mΩ range. The 3S pack is rated at 11.1 V nominal and starts at 12.6 V in the configured full-charge OCV model. The 0.86 kgf motor thrust rating, 20 A continuous and 30 A peak ESC ratings, and 88 A pack discharge rating are hardware specifications. The simulation currently models voltage sag and low-voltage cutoff and assumes zero auxiliary load.
 
-To regenerate the hover and circular-flight PNGs in `plots/`, install NumPy and Matplotlib and run:
+To regenerate all three PNGs in `plots/`, install NumPy and Matplotlib and run:
 
 ```powershell
 python -m drone_twin.plot_results
@@ -36,11 +32,24 @@ To regenerate a single figure, run the corresponding module:
 ```powershell
 python -m drone_twin.plot_hover_3d
 python -m drone_twin.plot_circular_flight
+python -m drone_twin.plot_mission
 ```
 
 ## Two-leg flight mission
 
 Run `python -m drone_twin.plot_mission` to regenerate `plots/flight_mission.png`. The figure compares the commanded trajectory with the flight simulated using `configs/quadrotor_example.json`, including the rotor, motor, battery, and rigid-body equations. The descent panel shows the 1 cm/s limit.
+
+### Values for the report
+
+Use the inertia values above and set $C_{d0}=0$ in the report equations. The hover coefficients are $C_T=0.01088045$ and $C_P=0.00092290$. Each rotor produces 2.426 N and requires 26.14 mN·m at 667.44 rad/s (6,374 rpm). The initial hover duty is 0.5644. The analytical circle requires 9.70582 N total thrust and a −0.730° bank. Each run starts from a full battery.
+
+| Run | Duration (s) | Mean pack power (W) | Energy (kJ) | Final pack voltage (V) |
+| --- | ---: | ---: | ---: | ---: |
+| Hover | 120.00 | 76.72 | 9.207 | 12.240 |
+| Circle | 60.00 | 76.61 | 4.597 | 12.400 |
+| Two-leg mission | 136.76 | 77.29 | 10.570 | 12.19 |
+
+Each 5 s leg advances 4.992 m, equivalent to 0.9985 m/s based on net displacement. Integrating the magnitude of horizontal velocity gives 1.022 m/s mean ground speed because the vehicle briefly reverses as it settles. The mission starts descent at 24 s and touches down at (5, 5, 0) m with a peak descent rate of 0.926 cm/s. The longer hover run reaches the 9.9 V cutoff at 908.7 s with the configured battery model. These figures are for nominal initial conditions.
 
 ## Altitude-only CSV replay
 

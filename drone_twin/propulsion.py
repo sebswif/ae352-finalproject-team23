@@ -24,7 +24,6 @@ class Propeller:
     air_density_kg_m3: float = 1.225
     lift_slope_per_rad: float = 5.7
     induced_power_factor: float = 1.15
-    profile_drag_coefficient: float = 0.02
     speed_of_sound_m_s: float = 343.0
     tip_speed_floor_m_s: float = 1.0
     pitch_75_override_rad: float | None = None
@@ -67,13 +66,8 @@ class Propeller:
 
                 induced = bisect_zero(residual, 0, sqrt(unloaded_ct / 2))
             ct = 2 * induced * hypot(mu, induced)
-<<<<<<< HEAD
-        profile_power = self.solidity * self.profile_drag_coefficient * (1 + 3 * mu**2) / 8
-        cp = (self.induced_power_factor * induced + climb) * ct + profile_power
-=======
         cp = (self.induced_power_factor * induced + climb) * ct
         cp += self.solidity * self.profile_drag_coefficient / 8 * (1 + 4.65 * mu**2)
->>>>>>> 3e04f5e717d0640e47557ae30a961c1314f9c6ab
         return ct, cp
 
     def loads(self, speed_rad_s, hub_velocity):
