@@ -95,6 +95,11 @@ class Motor:
     spool_time_s: float
     esc_efficiency: float
 
+    def voltage_for_load(self, speed_rad_s, shaft_torque_nm):
+        """Return the motor voltage required to hold a speed under shaft load."""
+        return (self.back_emf_v_s_rad * speed_rad_s
+                + self.resistance_ohm * shaft_torque_nm / self.torque_constant_nm_a)
+
     def current(self, motor_voltage, speed_rad_s):
         return max(0.0, (motor_voltage - self.back_emf_v_s_rad * speed_rad_s) / self.resistance_ohm)
 

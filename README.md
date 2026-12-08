@@ -4,6 +4,16 @@
 
 The Python model implements the draft's 3-2-1 Euler kinematics, X-frame rotor hub velocities, rigid-body force and moment equations, BEMT thrust and shaft torque, motor voltage balance and spool-up, and battery discharge and cutoff.
 
+### Read the code in simulation order
+
+1. [Configuration](configs/quadrotor_example.json) defines the airframe, propellers, motors, and battery. [`load_model`](drone_twin/simulate.py) converts the inputs to SI units and builds the model.
+2. [Propulsion](drone_twin/propulsion.py) computes rotor thrust and shaft torque from speed and local airflow. It also computes motor current, steady rotor speed, and battery discharge.
+3. [Rigid-body dynamics](drone_twin/quadrotor.py) converts the Earth-frame state into local hub airflow, sums the rotor forces and moments, and advances the aircraft and battery in `Quadrotor.step`.
+4. The flight scenarios provide the four motor commands. [Hover](drone_twin/simulate.py) holds the analytical trim, [circular flight](drone_twin/circular_flight.py) tracks a moving reference, and the [two-leg mission](drone_twin/mission.py) generates a reference for each phase and follows it through touchdown.
+5. [Plot generation](drone_twin/plot_results.py) runs the three scenarios and writes their figures. Each plotting module takes the scenario history and lays out its panels.
+
+### Run the simulations
+
 Run from the repository root with Python 3.10 or later.
 
 ```powershell

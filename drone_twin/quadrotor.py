@@ -100,6 +100,7 @@ class Quadrotor:
         return thrust, (roll, pitch, yaw)
 
     def rigid_body_rates(self, flight):
+        """Return the Earth-frame and body-frame derivatives of the flight state."""
         thrust, moments = self.rotor_wrench(flight)
         direction = tuple(row[2] for row in rotation_321(flight.euler_rad))
         gravity = (0, 0, self.frame.gravity_m_s2)
@@ -156,8 +157,7 @@ class Quadrotor:
             return 0.0
         speed = self.hover_speed()
         _, torque = self.propeller.loads(speed, ZERO)
-        voltage = self.motor.back_emf_v_s_rad * speed
-        voltage += self.motor.resistance_ohm * torque / self.motor.torque_constant_nm_a
+        voltage = self.motor.voltage_for_load(speed, torque)
         return min(1.0, voltage / pack_voltage)
 
 

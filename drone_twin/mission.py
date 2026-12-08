@@ -6,6 +6,7 @@ import numpy as np
 
 from .quadrotor import FlightState, SPIN_SIGNS, euler_rates
 
+# Each phase gives its duration, target Earth-frame position, and target yaw.
 PHASES = (
     (3, (0, 0, 1), 0),
     (2, (0, 0, 1), 0),
@@ -24,6 +25,7 @@ def mission_reference(dt):
     """Generate position and yaw commands and their first two derivatives."""
     position = np.zeros(3)
     yaw = 0
+    # Use rest-to-rest minimum-jerk references for takeoff, translation, and yaw.
     for duration, destination, heading in PHASES:
         displacement = np.asarray(destination) - position
         for index in range(round(duration / dt)):
@@ -37,6 +39,7 @@ def mission_reference(dt):
         position = np.asarray(destination)
         yaw = heading
 
+    # Ramp into and out of the constant-rate vertical descent.
     descent_rate = 0.009
     ramp_time = 2
     ramp_down_start = 1 / descent_rate
@@ -64,7 +67,9 @@ def mission_reference(dt):
 
 
 def motor_duties(model, flight, voltage, reference):
+    """Convert a trajectory reference into four motor duty commands."""
     position, velocity, acceleration, yaw, yaw_rate, yaw_acceleration = reference
+    # Position and velocity errors correct the reference acceleration.
     desired_acceleration = (acceleration + 1.6 * (position - flight.position_m)
                             + 2.4 * (np.asarray(velocity) - flight.velocity_m_s))
     ax, ay, az = desired_acceleration
@@ -72,6 +77,7 @@ def motor_duties(model, flight, voltage, reference):
     forward = cos(yaw) * ax + sin(yaw) * ay
     lateral = sin(yaw) * ax - cos(yaw) * ay
     roll, pitch, heading = flight.euler_rad
+    # The attitude loop turns angle and rate errors into roll, pitch, and yaw moments.
     errors = (atan2(lateral, sqrt(vertical**2 + forward**2)) - roll,
               atan2(forward, vertical) - pitch,
               atan2(sin(yaw - heading), cos(yaw - heading)))
@@ -82,6 +88,7 @@ def motor_duties(model, flight, voltage, reference):
             euler_rates(flight.euler_rad, flight.body_rates_rad_s), (0, 0, yaw_acceleration))
     )
     thrust = model.frame.mass_kg * vertical / max(0.5, cos(roll) * cos(pitch))
+    # Allocate the thrust and moments across the four rotors.
     kt, kq = model.propeller.loads(1, (0, 0, 0))
     lever_squared = model.frame.arm_m**2 / 2
     duties = []
@@ -95,8 +102,7 @@ def motor_duties(model, flight, voltage, reference):
         speed = min(model.propeller.max_speed_rad_s,
                     sqrt(max(0, rotor_thrust / local_kt - dn * sign / (4 * kq))))
         _, torque = model.propeller.loads(speed, inflow)
-        motor_voltage = (model.motor.back_emf_v_s_rad * speed
-                         + model.motor.resistance_ohm * torque / model.motor.torque_constant_nm_a)
+        motor_voltage = model.motor.voltage_for_load(speed, torque)
         # Limit voltage above the current back EMF during ground spin-up.
         if flight.position_m[2] == 0:
             motor_voltage = min(motor_voltage, model.motor.back_emf_v_s_rad * rotor_speed + 1.2)
@@ -105,7 +111,12 @@ def motor_duties(model, flight, voltage, reference):
 
 
 def simulate_mission(model, dt=0.02):
-    """Return flight and command histories, ending at touchdown or battery cutoff."""
+    """Return the flight and reference histories at touchdown.
+
+    Flight rows store time, XYZ, ground speed, yaw, vertical speed, pack voltage,
+    roll, pitch, and pack energy. Reference rows store time, XYZ, ground speed,
+    yaw, and vertical speed. Angles in both histories are in degrees.
+    """
     flight = FlightState()
     battery = model.battery.initial_state()
     actual, commanded = [], []
