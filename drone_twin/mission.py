@@ -117,8 +117,13 @@ def simulate_mission(model, dt=0.02):
     roll, pitch, and pack energy. Reference rows store time, XYZ, ground speed,
     yaw, and vertical speed. Angles in both histories are in degrees.
     """
+    actual, commanded, _ = run_mission(model, model.battery.initial_state(), dt)
+    return actual, commanded
+
+
+def run_mission(model, battery, dt=0.02):
+    """Return flight history, reference history, and final battery state."""
     flight = FlightState()
-    battery = model.battery.initial_state()
     actual, commanded = [], []
     airborne = False
     for index, reference in enumerate(mission_reference(dt)):
@@ -132,7 +137,7 @@ def simulate_mission(model, dt=0.02):
         if battery.disarmed:
             raise RuntimeError(f"Battery cutoff at {time:.2f} s during the mission.")
         if airborne and altitude == 0:
-            return np.array(actual), np.array(commanded)
+            return np.array(actual), np.array(commanded), battery
         airborne |= altitude > 0
         duties = motor_duties(model, flight, battery.voltage_v, reference)
         result = model.step(flight, battery, duties, dt)

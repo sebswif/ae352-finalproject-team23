@@ -61,6 +61,12 @@ Use the inertia values above and set $C_{d0}=0$ in the report equations. The hov
 
 Each 5 s leg advances 4.992 m, equivalent to 0.9985 m/s based on net displacement. Integrating the magnitude of horizontal velocity gives 1.022 m/s mean ground speed because the vehicle briefly reverses as it settles. The mission starts descent at 24 s and touches down at (5, 5, 0) m with a peak descent rate of 0.926 cm/s. The longer hover run reaches the 9.9 V cutoff at 908.7 s with the configured battery model. These figures are for nominal initial conditions.
 
+### Single-charge test
+
+Run `python -m drone_twin.battery_run` from the repository root to run hover, circular flight, and the two-leg mission on one simulated battery charge. Each goal starts from its prescribed flight state and inherits the preceding goal's battery state. Flight transitions between goals are outside the simulation.
+
+The three goals take 316.76 s and use 24.373 kJ (6.770 Wh). The pack voltage at the end of hover, circle, and mission is 12.240 V, 12.078 V, and 11.698 V, respectively. The minimum voltage is 11.698 V, above the 9.90 V cutoff. Final depth of discharge is 31.7%.
+
 ## Altitude-only CSV replay
 
 This Python model predicts altitude and vertical velocity from collective throttle. It assumes level flight, thrust proportional to normalized throttle, and a flat ground plane at zero altitude. The example uses synthetic commands and illustrative vehicle parameters.

@@ -66,12 +66,13 @@ def load_model(path):
     return Quadrotor(Airframe(**frame), Propeller(**propeller), Motor(**motor), Battery(**battery))
 
 
-def run_hover(model, duration, dt, writer):
+def run_hover(model, duration, dt, writer, *, battery=None):
     speed = model.hover_speed()
     if speed > model.propeller.max_speed_rad_s:
         raise ValueError("Hover trim exceeds the propeller tip-speed limit.")
     flight = FlightState(position_m=(0, 0, 1), rotor_speeds_rad_s=(speed,) * 4)
-    battery = model.battery.initial_state()
+    if battery is None:
+        battery = model.battery.initial_state()
     if battery.disarmed or model.hover_throttle(battery.voltage_v) >= 1:
         raise ValueError("The initial battery voltage provides no throttle margin for hover.")
     writer.writerow([

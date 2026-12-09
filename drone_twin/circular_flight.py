@@ -9,12 +9,17 @@ from .quadrotor import FlightState, SPIN_SIGNS, circle_rotor_speeds, circle_trim
 
 def simulate_circle(model):
     """Return time, XYZ, speed, Euler angles, pack voltage, and energy."""
+    history, _ = run_circle(model, model.battery.initial_state())
+    return history
+
+
+def run_circle(model, battery):
+    """Return the circular-flight history and final battery state."""
     # Initialize the aircraft in the analytical circular trim.
     trim = circle_trim(model.frame)
     base_speeds = circle_rotor_speeds(model, trim)
     flight = FlightState((2, 0, 1), (0, 0.5, 0), (trim.roll_rad, 0, pi / 2),
                          trim.body_rates_rad_s, base_speeds)
-    battery = model.battery.initial_state()
     kt, kq = model.propeller.loads(1, (0, 0, 0))
     lever_squared = model.frame.arm_m**2 / 2
     gravity = model.frame.gravity_m_s2
@@ -59,4 +64,4 @@ def simulate_circle(model):
         flight, battery = result.flight, result.battery
         if battery.disarmed:
             raise RuntimeError("Battery cutoff before the circular-flight run completed.")
-    return np.array(rows)
+    return np.array(rows), battery
